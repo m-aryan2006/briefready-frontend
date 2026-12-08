@@ -8,6 +8,7 @@ function App() {
   const [loading, setLoading] = useState(false);
   const [error, setError] = useState('');
 
+  // LocalStorage se data load karna
   useEffect(() => {
     const savedData = localStorage.getItem('briefReadyData');
     if (savedData) {
@@ -15,10 +16,13 @@ function App() {
         const parsed = JSON.parse(savedData);
         setInputText(parsed.inputText || '');
         setResult(parsed.result || null);
-      } catch (e) {}
+      } catch (e) {
+        console.error("Failed to parse local storage data");
+      }
     }
   }, []);
 
+  // Data ko LocalStorage mein save karna
   useEffect(() => {
     if (inputText || result) {
       localStorage.setItem('briefReadyData', JSON.stringify({ inputText, result }));
@@ -35,31 +39,25 @@ function App() {
     setError('');
     setResult(null);
     
-    // Backend jagne ke liye 90 seconds tak wait karega
-    const controller = new AbortController();
-    const timeoutId = setTimeout(() => controller.abort(), 90000); 
-
     try {
-      const response = await fetch('https://briefready-api-gq65.onrender.com/api/analyze', {
+      // CORS Proxy ke zariye request bhej rahe hain
+      const proxyUrl = 'https://corsproxy.io/?';
+      const backendUrl = 'https://briefready-api-gq65.onrender.com/api/analyze';
+      
+      const response = await fetch(proxyUrl + encodeURIComponent(backendUrl), {
         method: 'POST',
         headers: { 'Content-Type': 'application/json' },
-        body: JSON.stringify({ request: inputText }),
-        signal: controller.signal 
+        body: JSON.stringify({ request: inputText })
       });
 
-      clearTimeout(timeoutId);
+      if (!response.ok) {
+        throw new Error('Failed to analyze. Please try again.');
+      }
 
-      if (!response.ok) throw new Error('Failed to analyze.');
-      
       const data = await response.json();
       setResult(data);
-
     } catch (err) {
-      if (err.name === 'AbortError') {
-        setError('Backend is taking too long to wake up. Please wait and try again.');
-      } else {
-        setError('Network error. The backend might be sleeping (Render free tier). Please wait 30 seconds and click Generate again.');
-      }
+      setError('Backend is waking up (Render free tier). Please wait 30-60 seconds and click Generate again.');
     } finally {
       setLoading(false);
     }
@@ -67,6 +65,7 @@ function App() {
 
   return (
     <div className="min-h-screen relative overflow-hidden bg-[#030303] selection:bg-green-500/30">
+      {/* Background Effects */}
       <div className="absolute inset-0 bg-[linear-gradient(to_right,#80808012_1px,transparent_1px),linear-gradient(to_bottom,#80808012_1px,transparent_1px)] bg-[size:24px_24px]"></div>
       <div className="absolute left-0 right-0 top-0 -z-10 m-auto h-[310px] w-[310px] rounded-full bg-green-500 opacity-20 blur-[100px]"></div>
       <div className="absolute right-0 bottom-0 -z-10 h-[310px] w-[310px] rounded-full bg-emerald-600 opacity-20 blur-[100px]"></div>
