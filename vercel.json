@@ -1,5 +1,8 @@
 {
   "rewrites": [
-    { "source": "/(.*)", "destination": "/index.html" }
+    {
+      "source": "/api/analyze",
+      "destination": "https://briefready-api-gq65.onrender.com/api/analyze"
+    }
   ]
 }
