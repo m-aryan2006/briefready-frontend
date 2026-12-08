@@ -16,11 +16,13 @@ function App() {
         const parsed = JSON.parse(savedData);
         setInputText(parsed.inputText || '');
         setResult(parsed.result || null);
-      } catch (e) {}
+      } catch (e) {
+        console.error("Failed to parse local storage data");
+      }
     }
   }, []);
 
-  // Data save karna
+  // Data ko LocalStorage mein save karna
   useEffect(() => {
     if (inputText || result) {
       localStorage.setItem('briefReadyData', JSON.stringify({ inputText, result }));
@@ -37,20 +39,19 @@ function App() {
     setError('');
     setResult(null);
     
-    // 60 second ka timeout taaki backend soya ho toh jagne ka time mile
+    // 60 second ka timeout taaki Render jagne ka time le sake
     const controller = new AbortController();
     const timeoutId = setTimeout(() => controller.abort(), 60000); 
 
     try {
-      // CORS Proxy ke zariye direct request bypass
-      const proxyUrl = 'https://corsproxy.io/?';
+      // CORS PROXY BYPASS LOGIC
       const backendUrl = 'https://briefready-api-gq65.onrender.com/api/analyze';
+      const proxyUrl = `https://corsproxy.io/?url=${encodeURIComponent(backendUrl)}`;
       
-      const response = await fetch(proxyUrl + encodeURIComponent(backendUrl), {
+      const response = await fetch(proxyUrl, {
         method: 'POST',
         headers: { 
-          'Content-Type': 'application/json',
-          'Accept': 'application/json'
+          'Content-Type': 'application/json'
         },
         body: JSON.stringify({ request: inputText }),
         signal: controller.signal 
@@ -59,16 +60,23 @@ function App() {
       clearTimeout(timeoutId);
 
       if (!response.ok) {
-        throw new Error('Failed to analyze');
+        throw new Error(`Server returned ${response.status}`);
       }
 
       const data = await response.json();
+      
+      // Agar AI ne error diya ho toh handle karo
+      if (data.error) {
+        throw new Error(data.error);
+      }
+
       setResult(data);
+
     } catch (err) {
       if (err.name === 'AbortError') {
         setError('Backend is taking too long to wake up. Please try again.');
       } else {
-        setError('Network error. Please wait 30 seconds and click Generate again.');
+        setError(err.message || 'Network error. Please wait 30 seconds and try again.');
       }
     } finally {
       setLoading(false);
@@ -83,6 +91,7 @@ function App() {
       <div className="absolute right-0 bottom-0 -z-10 h-[310px] w-[310px] rounded-full bg-emerald-600 opacity-20 blur-[100px]"></div>
 
       <div className="relative z-10 max-w-6xl mx-auto px-4 py-20 sm:px-6 lg:px-8">
+        {/* Header */}
         <header className="text-center mb-16 animate-fade-up">
           <div className="inline-flex items-center gap-2 px-4 py-2 rounded-full bg-white/5 border border-white/10 text-gray-300 text-sm font-medium mb-8 backdrop-blur-md">
             <span className="flex h-2 w-2 rounded-full bg-green-500 animate-pulse"></span>
@@ -97,6 +106,7 @@ function App() {
           </p>
         </header>
 
+        {/* Input Form */}
         <InputForm 
           inputText={inputText} 
           setInputText={setInputText} 
@@ -105,6 +115,7 @@ function App() {
           error={error} 
         />
 
+        {/* Result Dashboard */}
         {result && (
           <div className="mt-16 animate-fade-up">
             <ResultDashboard data={result} originalText={inputText} />
