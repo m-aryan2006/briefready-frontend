@@ -16,13 +16,11 @@ function App() {
         const parsed = JSON.parse(savedData);
         setInputText(parsed.inputText || '');
         setResult(parsed.result || null);
-      } catch (e) {
-        console.error("Failed to parse local storage data");
-      }
+      } catch (e) {}
     }
   }, []);
 
-  // Data ko LocalStorage mein save karna
+  // Data save karna
   useEffect(() => {
     if (inputText || result) {
       localStorage.setItem('briefReadyData', JSON.stringify({ inputText, result }));
@@ -39,25 +37,39 @@ function App() {
     setError('');
     setResult(null);
     
+    // 60 second ka timeout taaki backend soya ho toh jagne ka time mile
+    const controller = new AbortController();
+    const timeoutId = setTimeout(() => controller.abort(), 60000); 
+
     try {
-      // CORS Proxy ke zariye request bhej rahe hain
+      // CORS Proxy ke zariye direct request bypass
       const proxyUrl = 'https://corsproxy.io/?';
       const backendUrl = 'https://briefready-api-gq65.onrender.com/api/analyze';
       
       const response = await fetch(proxyUrl + encodeURIComponent(backendUrl), {
         method: 'POST',
-        headers: { 'Content-Type': 'application/json' },
-        body: JSON.stringify({ request: inputText })
+        headers: { 
+          'Content-Type': 'application/json',
+          'Accept': 'application/json'
+        },
+        body: JSON.stringify({ request: inputText }),
+        signal: controller.signal 
       });
 
+      clearTimeout(timeoutId);
+
       if (!response.ok) {
-        throw new Error('Failed to analyze. Please try again.');
+        throw new Error('Failed to analyze');
       }
 
       const data = await response.json();
       setResult(data);
     } catch (err) {
-      setError('Backend is waking up (Render free tier). Please wait 30-60 seconds and click Generate again.');
+      if (err.name === 'AbortError') {
+        setError('Backend is taking too long to wake up. Please try again.');
+      } else {
+        setError('Network error. Please wait 30 seconds and click Generate again.');
+      }
     } finally {
       setLoading(false);
     }
