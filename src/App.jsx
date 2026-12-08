@@ -41,7 +41,7 @@ function App() {
     
     try {
       // Backend API Call
-      const response = await fetch('https://briefready-api-gq65.onrender.com/api/analyze', {
+      const response = await fetch('https://briefready-api-gg65.onrender.com/api/analyze', {
         method: 'POST',
         headers: { 'Content-Type': 'application/json' },
         body: JSON.stringify({ request: inputText })
