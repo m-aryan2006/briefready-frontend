@@ -3,7 +3,7 @@ import React, { useState, useEffect } from 'react';
 import InputForm from './components/InputForm';
 import ResultDashboard from './components/ResultDashboard';
 
-const API_URL = 'https://briefready-api-gq65.onrender.com/api/analyze';
+const API_URL = 'https://briefready-api-gg65.onrender.com/api/analyze';
 
 function App() {
   const [inputText, setInputText] = useState('');
